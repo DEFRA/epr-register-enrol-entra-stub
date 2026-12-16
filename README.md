@@ -75,14 +75,14 @@ access-denied page.
 
 ## Endpoints
 
-| Endpoint                                | Purpose                                                                                      |
-| --------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `GET /.well-known/openid-configuration` | Discovery document. Every URL in it is built from `STUB_EXTERNAL_URL` / `STUB_INTERNAL_URL`. |
-| `GET/POST /authorize`                   | Authorization endpoint and login form. `response_type=code` only; PKCE `S256` when sent.     |
-| `POST /token`                           | Exchanges a code for an `id_token` and `access_token`. Client secret in the form body only.  |
-| `GET /jwks`                             | Public signing key.                                                                          |
-| `GET /logout`                           | End-session endpoint. Takes `id_token_hint` (or `client_id`) and `post_logout_redirect_uri`. |
-| `GET /health`                           | CDP health check.                                                                            |
+| Endpoint                                | Purpose                                                                                                                                                                                                                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /.well-known/openid-configuration` | Discovery document. Every URL in it is built from `STUB_EXTERNAL_URL` / `STUB_INTERNAL_URL`.                                                                                                                                                                             |
+| `GET/POST /authorize`                   | Authorization endpoint and login form. `response_type=code` only; PKCE `S256` when sent. `response_mode` is `query` (the default: redirect with `code` and `state` in the URL) or `form_post` (a self-submitting POST form to the redirect URI); anything else is a 400. |
+| `POST /token`                           | Exchanges a code for an `id_token` and `access_token`. Client secret in the form body only.                                                                                                                                                                              |
+| `GET /jwks`                             | Public signing key.                                                                                                                                                                                                                                                      |
+| `GET /logout`                           | End-session endpoint. Takes `id_token_hint` (or `client_id`) and `post_logout_redirect_uri`.                                                                                                                                                                             |
+| `GET /health`                           | CDP health check.                                                                                                                                                                                                                                                        |
 
 `/authorize` and `/logout` are reached by the browser, so the discovery
 document advertises them on `STUB_EXTERNAL_URL`; `/token` and `/jwks` are

@@ -110,6 +110,7 @@ describe('OIDC authorization code flow', () => {
           jwks_uri: 'http://localhost:3010/jwks',
           end_session_endpoint: 'http://localhost:3010/logout',
           response_types_supported: ['code'],
+          response_modes_supported: ['query', 'form_post'],
           token_endpoint_auth_methods_supported: ['client_secret_post'],
           code_challenge_methods_supported: ['S256']
         })
@@ -212,6 +213,112 @@ describe('OIDC authorization code flow', () => {
 
       expect(response.statusCode).toBe(302)
       await verifyIdToken(tokenResponse.result.id_token, params.nonce)
+    })
+
+    describe('response_mode=form_post', () => {
+      const formFields = (html) =>
+        Object.fromEntries(
+          [
+            ...html.matchAll(
+              /<input type="hidden" name="(\w+)" value="([^"]*)">/g
+            )
+          ].map(([, name, value]) => [name, value])
+        )
+
+      test('answers a login with a self-submitting POST form instead of a redirect', async () => {
+        const { params, query } = authorizeQuery({ response_mode: 'form_post' })
+
+        const response = await login(query)
+
+        expect(response.statusCode).toBe(statusCodes.ok)
+        expect(response.headers.location).toBeUndefined()
+        expect(response.headers['cache-control']).toContain('no-store')
+        expect(response.result).toContain(`action="${REDIRECT_URI}"`)
+        expect(response.result).toContain('method="post"')
+        expect(formFields(response.result)).toEqual({
+          code: expect.any(String),
+          state: params.state
+        })
+      })
+
+      test('puts no authorization code in a URL', async () => {
+        const { query } = authorizeQuery({ response_mode: 'form_post' })
+
+        const response = await login(query)
+
+        expect(formFields(response.result).code).toEqual(expect.any(String))
+        expect(response.result).not.toContain('?code=')
+        expect(response.result).not.toContain('&code=')
+      })
+
+      test('issues a code that can be exchanged for tokens', async () => {
+        const { params, verifier, query } = authorizeQuery({
+          response_mode: 'form_post'
+        })
+
+        const response = await login(query)
+        const tokenResponse = await exchange({
+          code: formFields(response.result).code,
+          code_verifier: verifier
+        })
+
+        expect(tokenResponse.statusCode).toBe(statusCodes.ok)
+        await verifyIdToken(tokenResponse.result.id_token, params.nonce)
+      })
+
+      test('reuses the browser session to answer with the form without a login page', async () => {
+        const loginResponse = await login(authorizeQuery().query)
+        const cookie = loginResponse.headers['set-cookie'][0].split(';')[0]
+        const { params, query } = authorizeQuery({ response_mode: 'form_post' })
+
+        const response = await server.inject({
+          url: `/authorize?${query}`,
+          headers: { cookie }
+        })
+
+        expect(response.statusCode).toBe(statusCodes.ok)
+        expect(formFields(response.result).state).toBe(params.state)
+      })
+
+      test('escapes the state it echoes back into the form', async () => {
+        const state = '"><script>alert(1)</script>'
+        const { query } = authorizeQuery({ response_mode: 'form_post', state })
+
+        const response = await login(query)
+
+        expect(response.result).not.toContain('<script>alert(1)</script>')
+        expect(response.result).toContain('&quot;&gt;&lt;script&gt;')
+      })
+
+      test.each([
+        ['query', { response_mode: 'query' }],
+        ['no response_mode', {}]
+      ])(
+        'still redirects with the code in the URL for %s',
+        async (_label, overrides) => {
+          const { params, query } = authorizeQuery(overrides)
+
+          const response = await login(query)
+          const location = new URL(response.headers.location)
+
+          expect(response.statusCode).toBe(302)
+          expect(location.searchParams.get('state')).toBe(params.state)
+          expect(location.searchParams.get('code')).toEqual(expect.any(String))
+        }
+      )
+
+      test.each(['fragment', 'web_message'])(
+        'rejects the unsupported response_mode %s',
+        async (responseMode) => {
+          const { query } = authorizeQuery({ response_mode: responseMode })
+
+          const getResponse = await server.inject(`/authorize?${query}`)
+          const postResponse = await login(query)
+
+          expect(getResponse.statusCode).toBe(statusCodes.badRequest)
+          expect(postResponse.statusCode).toBe(statusCodes.badRequest)
+        }
+      )
     })
   })
 

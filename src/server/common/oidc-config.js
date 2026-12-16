@@ -15,7 +15,7 @@ export const oidcConfig = {
   jwks_uri: `${internalUrl}/jwks`,
   end_session_endpoint: `${externalUrl}/logout`,
   response_types_supported: ['code'],
-  response_modes_supported: ['query'],
+  response_modes_supported: ['query', 'form_post'],
   grant_types_supported: ['authorization_code'],
   subject_types_supported: ['public'],
   id_token_signing_alg_values_supported: ['RS256'],

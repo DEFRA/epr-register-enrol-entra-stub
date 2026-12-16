@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ pageTitle }}</title>
+  </head>
+  <body>
+    {# OAuth 2.0 Form Post Response Mode: the browser POSTs the authorization
+       response to the client's redirect_uri. Autoescaping is on, so the
+       echoed state cannot break out of the attribute. #}
+    <form method="post" action="{{ action }}">
+      {% for name, value in fields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+      {% endfor %}
+      <noscript>
+        <p>Your browser needs to send one more request to finish signing in.</p>
+        <button type="submit">Continue</button>
+      </noscript>
+    </form>
+    <script>
+      document.forms[0].submit()
+    </script>
+  </body>
+</html>
